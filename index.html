@@ -84,10 +84,8 @@
     </div>
 
     <script>
-        // সেভ করার জন্য ইনপুট ফিল্ডগুলোর আইডি
         const inputIds = ['date-input', 'cash-input', 'daily-expense-desc', 'daily-expense-amount'];
 
-        // পেজ লোড হলে লোকাল স্টোরেজ থেকে ডেটা ফিরিয়ে আনা
         window.addEventListener('DOMContentLoaded', () => {
             inputIds.forEach(id => {
                 const savedValue = localStorage.getItem(id);
@@ -97,7 +95,6 @@
             });
         });
 
-        // কোনো ইনপুট পরিবর্তন হলে তা লোকাল স্টোরেজে সেভ করা
         inputIds.forEach(id => {
             const inputElement = document.getElementById(id);
             if (inputElement) {
