@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>কেমি কেয়ার বিডি — দৈনিক খরচ ও ক্যাশ হিসাব</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Bengali"', '"Hind Siliguri"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: "Noto Sans Bengali", "Hind Siliguri", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background-color: #ffffff !important;
+      }
+      .print-shadow-none {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-4 px-2 sm:px-6">
+  <!-- Login / Auth Gate -->
+  <div id="authGate" class="hidden fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="text-center mb-5">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 text-xl mb-2">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">কেমি কেয়ার বিডি</h2>
+        <p id="authSubtitle" class="text-sm text-slate-500 mt-1">হিসাবের অ্যাপে প্রবেশ করুন</p>
+      </div>
+
+      <!-- Setup Form (First Time) -->
+      <form id="setupForm" class="hidden space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">আপনার নাম (যা স্বাক্ষরে থাকবে)</label>
+          <input id="setupName" type="text" required placeholder="যেমন: সাওম" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">নতুন লগইন পাসওয়ার্ড সেট করুন</label>
+          <input id="setupPass" type="password" required placeholder="পাসওয়ার্ড লিখুন" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
+          সেভ করে প্রবেশ করুন
+        </button>
+      </form>
+
+      <!-- Login Form (Returning) -->
+      <form id="loginForm" class="hidden space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">প্রবেশের পাসওয়ার্ড দিন</label>
+          <input id="loginPass" type="password" required placeholder="আপনার পাসওয়ার্ড" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <p id="loginError" class="hidden text-sm text-rose-600 font-medium"></p>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
+          লগইন করুন
+        </button>
+        <div class="pt-2 border-t border-slate-100 flex justify-between items-center text-xs text-slate-500">
+          <span>ব্যবহারকারী: <strong id="knownUserLabel" class="text-slate-700"></strong></span>
+          <button type="button" onclick="resetCredentials()" class="text-rose-600 hover:underline font-medium">
+            পাসওয়ার্ড/নাম রিসেট
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <div id="appContent" class="hidden max-w-5xl mx-auto">
+    <!-- Top Header -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-4 print-shadow-none">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-emerald-800">কেমি কেয়ার বিডি</h1>
+          <p class="text-sm text-slate-500">দৈনিক খরচ, খাতভিত্তিক ক্যাশ জমা ও মাসিক হিসাব ভাউচার</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-semibold text-slate-600">তারিখ:</label>
+          <input id="entryDate" type="date" onchange="handleDateChange()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-medium bg-slate-50" />
+          <button type="button" onclick="lockApp()" class="no-print px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+            <i class="fa-solid fa-lock mr-1"></i> লক করুন
+          </button>
+        </div>
+      </div>
+
+      <!-- Status & Quick Actions -->
+      <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-3 text-xs">
+        <div class="flex items-center gap-2 text-emerald-700 font-medium">
+          <i class="fa-solid fa-circle-check"></i>
+          <span id="saveStatus">হিসাব স্বয়ংক্রিয়ভাবে সংরক্ষিত হচ্ছে</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="carryForwardToNextDay()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+            <i class="fa-solid fa-forward-step mr-1"></i> পরবর্তী দিনের হিসাব শুরু করুন
+          </button>
+          <button type="button" onclick="toggleMonthlyView()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+            <i class="fa-solid fa-calendar-days mr-1"></i> মাসিক রিপোর্ট
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Monthly Report Section (Hidden by default) -->
+    <section id="monthlySection" class="no-print hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-bold text-indigo-900">
+          <i class="fa-solid fa-chart-column mr-1"></i> মাসিক হিসাবের সারসংক্ষেপ
+        </h2>
+        <div class="flex items-center gap-2">
+          <input id="monthPicker" type="month" onchange="renderMonthlyReport()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm" />
+          <button type="button" onclick="toggleMonthlyView()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold">
+            বন্ধ করুন
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-xs text-emerald-700 font-semibold">মাসের মোট ক্যাশ জমা</div>
+          <div id="monthlyTotalCash" class="text-xl font-bold text-emerald-900 mt-1">0 ৳</div>
+        </div>
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200">
+          <div class="text-xs text-rose-700 font-semibold">মাসের মোট খরচ</div>
+          <div id="monthlyTotalExpense" class="text-xl font-bold text-rose-900 mt-1">0 ৳</div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-100 border border-slate-200">
+          <div class="text-xs text-slate-700 font-semibold">মাসের নিট পার্থক্য</div>
+          <div id="monthlyNet" class="text-xl font-bold text-slate-900 mt-1">0 ৳</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-2">খাত অনুযায়ী মাসের ক্যাশ জমা</h3>
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="text-left p-2.5">খাতের নাম</th>
+                  <th class="text-right p-2.5">মোট টাকা</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyCashBySourceBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-2">দিনভিত্তিক হিসাব</h3>
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="text-left p-2.5">তারিখ</th>
+                  <th class="text-right p-2.5">ক্যাশ</th>
+                  <th class="text-right p-2.5">খরচ</th>
+                  <th class="text-right p-2.5">অবশিষ্ট</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyDaysBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Printable Voucher Area -->
+    <div id="voucherArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 print-shadow-none">
+      <!-- Voucher Header -->
+      <div class="flex flex-wrap justify-between items-start gap-2 border-b-2 border-slate-800 pb-3 mb-5">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">কেমি কেয়ার বিডি</h2>
+          <p class="text-xs text-slate-600">দৈনিক ক্যাশ ও খরচ হিসাব বিবরণী</p>
+        </div>
+        <div class="text-right text-sm">
+          <div><strong>তারিখ:</strong> <span id="displayDate"></span></div>
+          <div class="text-xs text-slate-500">হিসাবরক্ষক: <span id="headerOperatorName"></span></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left Column: Cash Inflow by Source -->
+        <div>
+          <h3 class="text-base font-bold text-emerald-800 border-b border-emerald-200 pb-1.5 mb-3">
+            ১. ক্যাশ জমার হিসাব (খাত অনুযায়ী)
+          </h3>
+
+          <!-- Previous Balance -->
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+            <span class="text-sm font-semibold text-slate-700">পূর্বের ক্যাশ (অবশিষ্ট)</span>
+            <div class="flex items-center gap-1">
+              <input id="prevCashInput" type="number" step="any" oninput="updatePrevCash(this.value)" class="w-32 px-2.5 py-1 text-right font-bold rounded-lg border border-slate-300 bg-white" />
+              <span class="text-sm font-bold">৳</span>
+            </div>
+          </div>
+
+          <!-- Add Cash Source Form -->
+          <form id="cashForm" onsubmit="addCashEntry(event)" class="no-print flex flex-col sm:flex-row gap-2 mb-3">
+            <input id="cashSourceInput" type="text" required list="sourceSuggestions" placeholder="খাতের নাম (যেমন: বিক্রি, খাইরুল ভাই, ব্যাংক)" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            <datalist id="sourceSuggestions">
+              <option value="নগদ বিক্রি"></option>
+              <option value="বাকি আদায়"></option>
+              <option value="খাইরুল ভাই"></option>
+              <option value="ব্যাংক উত্তোলন"></option>
+            </datalist>
+            <input id="cashAmountInput" type="number" step="any" required placeholder="টাকা" class="w-full sm:w-28 px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold whitespace-nowrap">
+              <i class="fa-solid fa-plus mr-1"></i> যোগ
+            </button>
+          </form>
+
+          <!-- Cash Entries Table -->
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-emerald-50 text-emerald-900">
+                <tr>
+                  <th class="text-left p-2.5">খাতের নাম</th>
+                  <th class="text-right p-2.5">পরিমাণ</th>
+                  <th class="no-print w-10 p-2.5"></th>
+                </tr>
+              </thead>
+              <tbody id="cashListBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot class="bg-slate-50 font-bold">
+                <tr>
+                  <td class="p-2.5">মোট ক্যাশ (পূর্বের + আজকের খাতসমূহ)</td>
+                  <td id="totalCashDisplay" class="p-2.5 text-right text-emerald-700">0 ৳</td>
+                  <td class="no-print"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right Column: Expenses -->
+        <div>
+          <h3 class="text-base font-bold text-rose-800 border-b border-rose-200 pb-1.5 mb-3">
+            ২. দৈনিক খরচের হিসাব
+          </h3>
+
+          <form id="expenseForm" onsubmit="addExpenseEntry(event)" class="no-print flex flex-col sm:flex-row gap-2 mb-3">
+            <input id="expenseTitleInput" type="text" required placeholder="খরচের বিবরণ (যেমন: Labsa 25 kg, ভাড়া)" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            <input id="expenseAmountInput" type="number" step="any" required placeholder="টাকা" class="w-full sm:w-28 px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold whitespace-nowrap">
+              <i class="fa-solid fa-plus mr-1"></i> যোগ
+            </button>
+          </form>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-rose-50 text-rose-900">
+                <tr>
+                  <th class="text-left p-2.5">বিবরণ</th>
+                  <th class="text-right p-2.5">খরচ</th>
+                  <th class="no-print w-10 p-2.5"></th>
+                </tr>
+              </thead>
+              <tbody id="expenseListBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot class="bg-slate-50 font-bold">
+                <tr>
+                  <td class="p-2.5">মোট খরচ</td>
+                  <td id="totalExpenseDisplay" class="p-2.5 text-right text-rose-700">0 ৳</td>
+                  <td class="no-print"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Box -->
+      <div class="mt-6 p-4 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="text-xs text-slate-300">দিনশেষে অবশিষ্ট ক্যাশ (মোট ক্যাশ − মোট খরচ)</div>
+          <div class="text-xs text-slate-400">পরবর্তী দিনের হিসাব শুরু করলে এই পরিমাণ টাকা 'পূর্বের ক্যাশ' হবে</div>
+        </div>
+        <div id="remainingCashDisplay" class="text-2xl font-bold text-emerald-400">0 ৳</div>
+      </div>
+
+      <!-- Signature Block -->
+      <div class="mt-10 pt-6 flex justify-between items-end">
+        <div class="text-xs text-slate-500">
+          কোম্পানি: <strong>কেমি কেয়ার বিডি</strong>
+        </div>
+        <div class="text-center min-w-[180px]">
+          <div id="signature-name" class="font-bold text-slate-900 text-base pb-1 border-b border-slate-700 px-4"></div>
+          <div class="text-xs text-slate-600 mt-1">স্বাক্ষর</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Print / PDF Action Bar -->
+    <div class="no-print mt-4 flex flex-wrap justify-end gap-3">
+      <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold shadow">
+        <i class="fa-solid fa-print mr-1.5"></i> প্রিন্ট করুন
+      </button>
+      <button type="button" onclick="downloadPDF()" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow">
+        <i class="fa-solid fa-file-pdf mr-1.5"></i> PDF ডাউনলোড
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'chemie_care_bd_records_v1';
+    const AUTH_USER_KEY = 'userName';
+    const AUTH_PASS_KEY = 'userPassword';
+
+    let currentDate = new Date().toISOString().slice(0, 10);
+
+    // --- Auth & Signature Logic ---
+    function initAuth() {
+      const savedName = localStorage.getItem(AUTH_USER_KEY);
+      const savedPass = localStorage.getItem(AUTH_PASS_KEY);
+      const gate = document.getElementById('authGate');
+      const app = document.getElementById('appContent');
+      const setupForm = document.getElementById('setupForm');
+      const loginForm = document.getElementById('loginForm');
+
+      gate.classList.remove('hidden');
+      app.classList.add('hidden');
+
+      if (!savedName || !savedPass) {
+        document.getElementById('authSubtitle').innerText = 'প্রথমবার ব্যবহারের জন্য নাম ও পাসওয়ার্ড সেট করুন';
+        setupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      } else {
+        document.getElementById('authSubtitle').innerText = 'হিসাবে প্রবেশ করতে পাসওয়ার্ড দিন';
+        document.getElementById('knownUserLabel').innerText = savedName;
+        loginForm.classList.remove('hidden');
+        setupForm.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('setupForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = document.getElementById('setupName').value.trim();
+      const pass = document.getElementById('setupPass').value;
+      if (!name || !pass) return;
+      localStorage.setItem(AUTH_USER_KEY, name);
+      localStorage.setItem(AUTH_PASS_KEY, pass);
+      unlockApp(name);
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const savedName = localStorage.getItem(AUTH_USER_KEY);
+      const savedPass = localStorage.getItem(AUTH_PASS_KEY);
+      const entered = document.getElementById('loginPass').value;
+      const errEl = document.getElementById('loginError');
+
+      if (entered === savedPass) {
+        errEl.classList.add('hidden');
+        document.getElementById('loginPass').value = '';
+        unlockApp(savedName);
+      } else {
+        errEl.innerText = 'ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    function unlockApp(userName) {
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('appContent').classList.remove('hidden');
+      applySignature(userName);
+      initAccounting();
+    }
+
+    function applySignature(userName) {
+      const sigEl = document.getElementById('signature-name');
+      const headerOpEl = document.getElementById('headerOperatorName');
+      if (sigEl) sigEl.innerText = userName || '';
+      if (headerOpEl) headerOpEl.innerText = userName || '';
+    }
+
+    function lockApp() {
+      initAuth();
+    }
+
+    function resetCredentials() {
+      if (confirm('আপনি কি বর্তমান নাম ও পাসওয়ার্ড মুছে নতুন করে সেট করতে চান?')) {
+        localStorage.removeItem(AUTH_USER_KEY);
+        localStorage.removeItem(AUTH_PASS_KEY);
+        initAuth();
+      }
+    }
+
+    // --- Accounting Storage & Calculations ---
+    function loadAllRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveAllRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      const statusEl = document.getElementById('saveStatus');
+      if (statusEl) {
+        const now = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+        statusEl.innerText = `সংরক্ষিত (${now})`;
+      }
+    }
+
+    function getDayRecord(dateStr) {
+      const records = loadAllRecords();
+      if (!records[dateStr]) {
+        records[dateStr] = {
+          prevCash: 0,
+          cashItems: [],
+          expenseItems: [],
+        };
+        saveAllRecords(records);
+      }
+      return records[dateStr];
+    }
+
+    function initAccounting() {
+      const dateInput = document.getElementById('entryDate');
+      dateInput.value = currentDate;
+      document.getElementById('monthPicker').value = currentDate.slice(0, 7);
+      renderDay();
+    }
+
+    function handleDateChange() {
+      currentDate = document.getElementById('entryDate').value || new Date().toISOString().slice(0, 10);
+      renderDay();
+    }
+
+    function updatePrevCash(val) {
+      const records = loadAllRecords();
+      const rec = getDayRecord(currentDate);
+      rec.prevCash = parseFloat(val) || 0;
+      records[currentDate] = rec;
+      saveAllRecords(records);
+      renderTotals(rec);
+    }
+
+    function addCashEntry(e) {
+      e.preventDefault();
+      const sourceInput = document.getElementById('cashSourceInput');
+      const amountInput = document.getElementById('cashAmountInput');
+      const source = sourceInput.value.trim();
+      const amount = parseFloat(amountInput.value);
+      if (!source || isNaN(amount)) return;
+
+      const records = loadAllRecords();
+      const rec = getDayRecord(currentDate);
+      rec.cashItems.push({ id: Date.now(), source, amount });
+      records[currentDate] = rec;
+      saveAllRecords(records);
+
+      sourceInput.value = '';
+      amountInput.value = '';
+      sourceInput.focus();
+      renderDay();
+    }
+
+    function deleteCashEntry(id) {
+      const records = loadAllRecords();
+      const rec = getDayRecord(currentDate);
+      rec.cashItems = rec.cashItems.filter((item) => item.id !== id);
+      records[currentDate] = rec;
+      saveAllRecords(records);
+      renderDay();
+    }
+
+    function addExpenseEntry(e) {
+      e.preventDefault();
+      const titleInput = document.getElementById('expenseTitleInput');
+      const amountInput = document.getElementById('expenseAmountInput');
+      const title = titleInput.value.trim();
+      const amount = parseFloat(amountInput.value);
+      if (!title || isNaN(amount)) return;
+
+      const records = loadAllRecords();
+      const rec = getDayRecord(currentDate);
+      rec.expenseItems.push({ id: Date.now(), title, amount });
+      records[currentDate] = rec;
+      saveAllRecords(records);
+
+      titleInput.value = '';
+      amountInput.value = '';
+      titleInput.focus();
+      renderDay();
+    }
+
+    function deleteExpenseEntry(id) {
+      const records = loadAllRecords();
+      const rec = getDayRecord(currentDate);
+      rec.expenseItems = rec.expenseItems.filter((item) => item.id !== id);
+      records[currentDate] = rec;
+      saveAllRecords(records);
+      renderDay();
+    }
+
+    function formatBDT(num) {
+      const n = Number(num) || 0;
+      return `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ৳`;
+    }
+
+    function renderDay() {
+      const rec = getDayRecord(currentDate);
+      document.getElementById('displayDate').innerText = currentDate;
+      document.getElementById('prevCashInput').value = rec.prevCash;
+
+      // Cash rows
+      const cashBody = document.getElementById('cashListBody');
+      if (rec.cashItems.length === 0) {
+        cashBody.innerHTML = `<tr><td colspan="3" class="p-3 text-center text-slate-400 text-xs">আজকের কোনো খাতের ক্যাশ জমা নেই</td></tr>`;
+      } else {
+        cashBody.innerHTML = rec.cashItems
+          .map(
+            (item) => `
+          <tr>
+            <td class="p-2.5 font-medium text-slate-800">${escapeHtml(item.source)}</td>
+            <td class="p-2.5 text-right font-semibold text-emerald-700">${formatBDT(item.amount)}</td>
+            <td class="no-print p-2.5 text-center">
+              <button type="button" onclick="deleteCashEntry(${item.id})" class="text-rose-500 hover:text-rose-700" title="মুছুন">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`
+          )
+          .join('');
+      }
+
+      // Expense rows
+      const expBody = document.getElementById('expenseListBody');
+      if (rec.expenseItems.length === 0) {
+        expBody.innerHTML = `<tr><td colspan="3" class="p-3 text-center text-slate-400 text-xs">আজকের কোনো খরচ যুক্ত করা হয়নি</td></tr>`;
+      } else {
+        expBody.innerHTML = rec.expenseItems
+          .map(
+            (item) => `
+          <tr>
+            <td class="p-2.5 font-medium text-slate-800">${escapeHtml(item.title)}</td>
+            <td class="p-2.5 text-right font-semibold text-rose-700">${formatBDT(item.amount)}</td>
+            <td class="no-print p-2.5 text-center">
+              <button type="button" onclick="deleteExpenseEntry(${item.id})" class="text-rose-500 hover:text-rose-700" title="মুছুন">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`
+          )
+          .join('');
+      }
+
+      renderTotals(rec);
+      applySignature(localStorage.getItem(AUTH_USER_KEY));
+      if (!document.getElementById('monthlySection').classList.contains('hidden')) {
+        renderMonthlyReport();
+      }
+    }
+
+    function calculateDaySummary(rec) {
+      const prevCash = Number(rec.prevCash) || 0;
+      const cashAdded = (rec.cashItems || []).reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+      const totalCash = prevCash + cashAdded;
+      const totalExpense = (rec.expenseItems || []).reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+      const remaining = totalCash - totalExpense;
+      return { prevCash, cashAdded, totalCash, totalExpense, remaining };
+    }
+
+    function renderTotals(rec) {
+      const { totalCash, totalExpense, remaining } = calculateDaySummary(rec);
+      document.getElementById('totalCashDisplay').innerText = formatBDT(totalCash);
+      document.getElementById('totalExpenseDisplay').innerText = formatBDT(totalExpense);
+      const remEl = document.getElementById('remainingCashDisplay');
+      remEl.innerText = formatBDT(remaining);
+      remEl.className = `text-2xl font-bold ${remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+    }
+
+    function carryForwardToNextDay() {
+      const rec = getDayRecord(currentDate);
+      const { remaining } = calculateDaySummary(rec);
+
+      const d = new Date(currentDate + 'T00:00:00');
+      d.setDate(d.getDate() + 1);
+      const nextDate = d.toISOString().slice(0, 10);
+
+      const records = loadAllRecords();
+      if (!records[nextDate]) {
+        records[nextDate] = { prevCash: remaining, cashItems: [], expenseItems: [] };
+      } else {
+        records[nextDate].prevCash = remaining;
+      }
+      saveAllRecords(records);
+
+      currentDate = nextDate;
+      document.getElementById('entryDate').value = nextDate;
+      renderDay();
+      alert(`${nextDate} তারিখের হিসাব শুরু হয়েছে। পূর্বের ক্যাশ হিসেবে ${formatBDT(remaining)} বসানো হয়েছে।`);
+    }
+
+    // --- Monthly Report ---
+    function toggleMonthlyView() {
+      const sec = document.getElementById('monthlySection');
+      sec.classList.toggle('hidden');
+      if (!sec.classList.contains('hidden')) {
+        renderMonthlyReport();
+      }
+    }
+
+    function renderMonthlyReport() {
+      const selectedMonth = document.getElementById('monthPicker').value || currentDate.slice(0, 7);
+      const records = loadAllRecords();
+      const dates = Object.keys(records)
+        .filter((d) => d.startsWith(selectedMonth))
+        .sort();
+
+      let monthCashIn = 0;
+      let monthExpense = 0;
+      const sourceTotals = {};
+
+      const daysRows = dates.map((d) => {
+        const rec = records[d];
+        const sum = calculateDaySummary(rec);
+        monthCashIn += sum.cashAdded;
+        monthExpense += sum.totalExpense;
+        (rec.cashItems || []).forEach((item) => {
+          const key = item.source || 'অন্যান্য';
+          sourceTotals[key] = (sourceTotals[key] || 0) + (Number(item.amount) || 0);
+        });
+        return `
+          <tr>
+            <td class="p-2.5 font-medium">${d}</td>
+            <td class="p-2.5 text-right text-emerald-700">${formatBDT(sum.totalCash)}</td>
+            <td class="p-2.5 text-right text-rose-700">${formatBDT(sum.totalExpense)}</td>
+            <td class="p-2.5 text-right font-bold">${formatBDT(sum.remaining)}</td>
+          </tr>`;
+      });
+
+      document.getElementById('monthlyTotalCash').innerText = formatBDT(monthCashIn);
+      document.getElementById('monthlyTotalExpense').innerText = formatBDT(monthExpense);
+      document.getElementById('monthlyNet').innerText = formatBDT(monthCashIn - monthExpense);
+
+      const sourceEntries = Object.entries(sourceTotals);
+      document.getElementById('monthlyCashBySourceBody').innerHTML =
+        sourceEntries.length === 0
+          ? `<tr><td colspan="2" class="p-3 text-center text-slate-400 text-xs">এই মাসে কোনো খাতের ক্যাশ জমা নেই</td></tr>`
+          : sourceEntries
+              .map(
+                ([src, amt]) => `
+            <tr>
+              <td class="p-2.5 font-medium">${escapeHtml(src)}</td>
+              <td class="p-2.5 text-right font-semibold text-emerald-700">${formatBDT(amt)}</td>
+            </tr>`
+              )
+              .join('');
+
+      document.getElementById('monthlyDaysBody').innerHTML =
+        daysRows.length === 0
+          ? `<tr><td colspan="4" class="p-3 text-center text-slate-400 text-xs">এই মাসের কোনো হিসাব পাওয়া যায়নি</td></tr>`
+          : daysRows.join('');
+    }
+
+    // --- PDF Export ---
+    function downloadPDF() {
+      const element = document.getElementById('voucherArea');
+      const opt = {
+        margin: 8,
+        filename: `Chemi-Care-BD-${currentDate}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      };
+      html2pdf().set(opt).from(element).save();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', initAuth);
+  </script>
+</body>
+</html>
